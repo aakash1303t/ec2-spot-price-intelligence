@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EC2 Spot Price Intelligence — Project Briefing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f2f3f3; --gray:#e9ebed; --ink:#232f3e; --ink-soft:#4a5562;
+    --orange:#ff9900; --orange-text:#d45b07; --orange-deep:#b34500;
+    --blue:#0972d3; --red:#d13212; --line:#d5dbdb; --paper:#ffffff;
+    --navy-2:#1a2533;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:17px; line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:0 28px; display:grid;
+    grid-template-columns:230px 1fr; gap:56px;}
+  @media(max-width:880px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none!important} }
+
+  /* ---- sticky table of contents ---- */
+  .toc{position:sticky; top:0; align-self:start; height:100vh; padding:46px 0;
+    overflow-y:auto; border-right:1px solid var(--line);}
+  .toc .mark{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.18em;
+    text-transform:uppercase; color:var(--orange-text); margin-bottom:22px;}
+  .toc a{display:block; font-family:'IBM Plex Mono',monospace; font-size:12.5px;
+    color:var(--ink-soft); text-decoration:none; padding:7px 0; border-left:2px solid transparent;
+    padding-left:12px; transition:all .18s; line-height:1.35;}
+  .toc a:hover{color:var(--orange-text); border-left-color:var(--orange);}
+  .toc a.on{color:var(--ink); border-left-color:var(--orange); font-weight:600;}
+  .toc a .n{color:var(--orange-text); margin-right:8px;}
+
+  /* ---- main column ---- */
+  main{padding:46px 0 120px; min-width:0;}
+
+  /* ---- hero: AWS console-style dark panel ---- */
+  .hero{background:linear-gradient(135deg,var(--ink),var(--navy-2));
+    border-radius:10px; padding:46px 44px 40px; color:#fff;
+    box-shadow:0 1px 3px rgba(35,47,62,.18);}
+  .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.22em;
+    text-transform:uppercase; color:var(--orange); margin-bottom:18px;}
+  h1{font-family:'IBM Plex Sans',sans-serif; font-weight:700; font-size:clamp(36px,5.6vw,58px);
+    line-height:1.05; letter-spacing:-.025em; margin-bottom:18px; color:#fff;}
+  h1 em{font-style:normal; color:var(--orange);}
+  .lede{font-size:19px; color:#c6cdd6; max-width:60ch; line-height:1.55; font-weight:400;}
+  .meta{display:flex; gap:26px; flex-wrap:wrap; margin-top:28px; padding-top:24px;
+    border-top:1px solid rgba(255,255,255,.16); font-family:'IBM Plex Mono',monospace;
+    font-size:11px; color:#b3bcc8; letter-spacing:.04em; text-transform:uppercase;}
+  .meta b{color:#fff; font-weight:600; display:block; font-size:13.5px; margin-top:4px;
+    font-family:'IBM Plex Sans',sans-serif; text-transform:none; letter-spacing:0;}
+
+  section{margin-top:54px; scroll-margin-top:24px;}
+  h2{font-family:'IBM Plex Sans',sans-serif; font-weight:700; font-size:29px; letter-spacing:-.018em;
+    margin-bottom:8px; display:flex; align-items:baseline; gap:14px; color:var(--ink);}
+  h2 .num{font-family:'IBM Plex Mono',monospace; font-size:14px; color:var(--orange-text);
+    font-weight:600;}
+  h2 + .sub{color:var(--ink-soft); font-size:16px; margin-bottom:24px; font-style:italic;}
+  h3{font-family:'IBM Plex Sans',sans-serif; font-weight:600; font-size:19px; margin:28px 0 10px;
+    color:var(--ink);}
+  p{margin-bottom:15px; max-width:68ch;}
+  p.tight{margin-bottom:8px;}
+  strong{font-weight:600; color:var(--ink);}
+  em.term{font-style:normal; border-bottom:1.5px dotted var(--orange); cursor:help;}
+  ul,ol{margin:0 0 16px 0; padding-left:22px; max-width:66ch;}
+  li{margin-bottom:9px;}
+  code{font-family:'IBM Plex Mono',monospace; font-size:.84em; background:var(--gray);
+    padding:2px 6px; border-radius:4px; color:var(--orange-deep);}
+
+  .callout{background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--orange);
+    padding:20px 24px; margin:24px 0; border-radius:6px;}
+  .callout .tag{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--orange-text); margin-bottom:8px;}
+  .callout.sage{border-left-color:var(--blue);} .callout.sage .tag{color:var(--blue);}
+
+  /* layered architecture card */
+  .stack{margin:28px 0; border:1px solid var(--line); border-radius:8px; overflow:hidden;
+    background:var(--paper);}
+  .layer{display:grid; grid-template-columns:48px 1fr; border-bottom:1px solid var(--line);}
+  .layer:last-child{border-bottom:none;}
+  .layer .idx{background:var(--ink); display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--orange); font-size:15px;}
+  .layer .body{padding:16px 20px;}
+  .layer .body h4{font-family:'IBM Plex Sans',sans-serif; font-size:16px; font-weight:600; margin-bottom:3px;}
+  .layer .body h4 .what{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft);
+    font-weight:400; margin-left:10px; letter-spacing:.03em;}
+  .layer .body p{font-size:15px; color:var(--ink-soft); margin:0; max-width:none;}
+
+  table{width:100%; border-collapse:collapse; margin:22px 0; font-size:15px;}
+  th,td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--orange-text); font-weight:600;}
+  td code{font-size:.82em;}
+  tbody tr:hover td{background:var(--bg);}
+
+  .split{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:24px 0;}
+  @media(max-width:640px){.split{grid-template-columns:1fr}}
+  .who{background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:20px 22px;}
+  .who h4{font-family:'IBM Plex Sans',sans-serif; font-size:17px; font-weight:600; margin-bottom:4px;}
+  .who .role{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.12em;
+    text-transform:uppercase; margin-bottom:14px;}
+  .who.a{border-top:3px solid var(--orange);} .who.a .role{color:var(--orange-text);}
+  .who.b{border-top:3px solid var(--blue);} .who.b .role{color:var(--blue);}
+  .who ul{padding-left:18px; margin-bottom:0;} .who li{font-size:15px; color:var(--ink-soft);}
+
+  /* roadmap */
+  .road{margin:24px 0; border-left:2px solid var(--line); padding-left:0;}
+  .step{position:relative; padding:0 0 26px 30px;}
+  .step::before{content:''; position:absolute; left:-7px; top:5px; width:12px; height:12px;
+    border-radius:50%; background:var(--bg); border:2px solid var(--orange);}
+  .step.done::before{background:var(--orange);}
+  .step .st-h{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--ink-soft); margin-bottom:3px;}
+  .step.done .st-h{color:var(--orange-text);}
+  .step h4{font-family:'IBM Plex Sans',sans-serif; font-size:17px; font-weight:600; margin-bottom:4px;}
+  .step p{font-size:15px; color:var(--ink-soft); margin:0; max-width:62ch;}
+  .badge{font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 8px; border-radius:20px;
+    letter-spacing:.08em; text-transform:uppercase; margin-left:8px;}
+  .badge.b-done{background:var(--orange); color:var(--ink);}
+  .badge.b-now{background:var(--blue); color:#fff;}
+  .badge.b-next{background:var(--gray); color:var(--ink-soft); border:1px solid var(--line);}
+
+  .gloss{margin-top:18px;}
+  .gloss .row{border-bottom:1px solid var(--line); padding:13px 0;}
+  .gloss dt{font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600; color:var(--orange-deep);
+    margin-bottom:3px;}
+  .gloss dd{font-size:15px; color:var(--ink-soft); max-width:70ch;}
+
+  footer{margin-top:80px; padding-top:26px; border-top:1px solid var(--line);
+    font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);}
+  ::selection{background:var(--orange); color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ TOC ============ -->
+  <nav class="toc">
+    <div class="mark">Contents</div>
+    <a href="#intro"><span class="n">00</span>The one-liner</a>
+    <a href="#problem"><span class="n">01</span>The problem</a>
+    <a href="#build"><span class="n">02</span>What we build</a>
+    <a href="#data"><span class="n">03</span>The data</a>
+    <a href="#method"><span class="n">04</span>Methodology</a>
+    <a href="#arch"><span class="n">05</span>Architecture</a>
+    <a href="#skills"><span class="n">06</span>Why it lands</a>
+    <a href="#roadmap"><span class="n">07</span>Roadmap</a>
+    <a href="#split"><span class="n">08</span>Splitting work</a>
+    <a href="#gloss"><span class="n">09</span>Glossary</a>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <main>
+    <header class="hero" id="intro">
+      <div class="eyebrow">AWS Data Analyst · Portfolio Project</div>
+      <h1>EC2 Spot Price <em>Intelligence</em></h1>
+      <p class="lede">A system that learns how AWS's cheapest compute behaves, forecasts where its price is heading, and tells you the cheapest safe way to run a workload — quantified against on-demand.</p>
+      <div class="meta">
+        <div>Role framing<b>Data Analyst</b></div>
+        <div>Core skills<b>Time series · Python · Cost analytics</b></div>
+        <div>Cost to build<b>$0 (free tier)</b></div>
+        <div>Team<b>Two people</b></div>
+      </div>
+    </header>
+
+    <!-- 01 PROBLEM -->
+    <section id="problem">
+      <h2><span class="num">01</span>The problem we're solving</h2>
+      <p class="sub">Read this part carefully — it's the whole reason the project is interesting.</p>
+      <p>AWS rents out servers (EC2 instances) in three main ways. <strong>On-demand</strong> is the sticker price — pay full rate, never interrupted. <strong>Reserved</strong> means committing for 1–3 years for a discount. And <strong>Spot</strong> is the interesting one: AWS sells its spare, unused capacity at a steep discount — commonly <strong>60–70% off</strong>, sometimes up to ~90%.</p>
+      <p>The catch: spot capacity isn't guaranteed. When AWS needs that hardware back for full-price customers, it reclaims your instance with a two-minute warning. That's called an <em class="term" title="AWS taking back a spot instance when it needs the capacity">interruption</em>. So spot is perfect for work that can tolerate being paused and resumed — batch jobs, data pipelines, CI runs, ML model training — but not for, say, a payment database.</p>
+      <p>Here's the analyst's angle. The spot <strong>price moves over time</strong>, driven by supply and demand, and it differs across instance types, regions, and even availability zones within a region. The same compute can cost noticeably more in Sydney than in Virginia, or more on Monday afternoon than Saturday night. Teams running large workloads leave real money on the table because nobody is systematically answering:</p>
+      <ul>
+        <li>Which instance and zone is cheapest <em>right now</em> for the specs I need?</li>
+        <li>Where is the price likely to head over the next few hours — should I launch now or wait?</li>
+        <li>How much am I actually saving versus on-demand, and how interruption-risky is that saving?</li>
+      </ul>
+      <div class="callout">
+        <div class="tag">Why AWS recruiters care</div>
+        <p class="tight" style="max-width:none">This isn't a generic Kaggle dataset. It's <strong>AWS's own product economics</strong>. A project that reasons about spot pricing signals that you already think about their business — and cost optimization (FinOps) is one of the most in-demand analyst skill sets in cloud.</p>
+      </div>
+    </section>
+
+    <!-- 02 WHAT WE BUILD -->
+    <section id="build">
+      <h2><span class="num">02</span>What we're building</h2>
+      <p class="sub">Four layers, each one a self-contained, demonstrable piece.</p>
+      <p>The project is a small <strong>intelligence platform</strong>: data flows in at the bottom, and a usable recommendation comes out the top. Each layer is something you can show and explain on its own.</p>
+      <div class="stack">
+        <div class="layer">
+          <div class="idx">4</div>
+          <div class="body">
+            <h4>Dashboard <span class="what">Streamlit web app</span></h4>
+            <p>The face of the project. Pick your specs, see live cheapest options, price forecasts, and savings — in a clean, shareable interface.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="idx">3</div>
+          <div class="body">
+            <h4>Optimizer <span class="what">decision layer</span></h4>
+            <p>Given a requirement ("≥4 vCPU, ≥16 GB, US region"), recommends the cheapest instance + best launch window, adjusted for interruption risk.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="idx">2</div>
+          <div class="body">
+            <h4>Forecasting core <span class="what">the hard, impressive part</span></h4>
+            <p>Predicts short-horizon spot prices with honestly-backtested models, and produces a "predictability map" — which series are forecastable and which are just noise.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="idx">1</div>
+          <div class="body">
+            <h4>Data layer <span class="what">already built ✓</span></h4>
+            <p>Pulls real spot history via <code>boto3</code> (free tier), with a realistic synthetic generator so everything runs before any AWS account exists.</p>
+          </div>
+        </div>
+      </div>
+      <p>Crucially, the <strong>synthetic generator and the real AWS ingestion produce the exact same schema.</strong> That means we develop and demo everything on simulated data today, and the day you connect a free AWS account, real data drops in and nothing downstream changes.</p>
+    </section>
+
+    <!-- 03 DATA -->
+    <section id="data">
+      <h2><span class="num">03</span>The data</h2>
+      <p class="sub">What each row means, and where it comes from.</p>
+      <p>Every row is one <strong>price observation</strong>: the spot price of one instance type, in one availability zone, at one point in time. We collect this hourly across a handful of instance types, regions, and zones for ~90 days (the window AWS keeps).</p>
+      <table>
+        <thead><tr><th>Column</th><th>Meaning</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><code>timestamp</code></td><td>Hour of the observation (UTC)</td><td>2026-06-21 06:00</td></tr>
+          <tr><td><code>instance_type</code></td><td>The machine size/family</td><td>m5.xlarge</td></tr>
+          <tr><td><code>region · az</code></td><td>Datacenter region and zone</td><td>us-east-1 · us-east-1a</td></tr>
+          <tr><td><code>vcpu · ram_gib</code></td><td>Specs — used by the optimizer</td><td>4 · 16</td></tr>
+          <tr><td><code>on_demand</code></td><td>Full sticker price (the baseline)</td><td>$0.192/hr</td></tr>
+          <tr><td><code>spot_price</code></td><td>What we predict</td><td>$0.078/hr</td></tr>
+          <tr><td><code>savings_pct</code></td><td>Discount vs on-demand</td><td>59%</td></tr>
+        </tbody>
+      </table>
+      <div class="callout sage">
+        <div class="tag">The two data sources</div>
+        <p class="tight" style="max-width:none"><strong>Synthetic</strong> (<code>generate_synthetic.py</code>) — reproduces the real statistical fingerprints: mean-reversion, daily/weekly seasonality, capacity spikes, and per-instance volatility (GPU instances are far choppier than burstable ones). Runs with zero setup.</p>
+        <p class="tight" style="max-width:none; margin-top:10px"><strong>Real</strong> (<code>ingest_aws.py</code>) — calls AWS's <code>DescribeSpotPriceHistory</code>, a free read-only API, and writes the identical schema. Plug in a free account whenever you're ready.</p>
+      </div>
+    </section>
+
+    <!-- 04 METHOD -->
+    <section id="method">
+      <h2><span class="num">04</span>Methodology</h2>
+      <p class="sub">This is where the data-science credibility is earned — and where we avoid the classic beginner traps.</p>
+
+      <h3>Forecasting as a ladder, not a leap</h3>
+      <p>Beginners reach for a fancy model first. We climb a ladder, because a sophisticated model is only impressive if it <strong>beats simple ones</strong> — and proving that is the actual skill:</p>
+      <ol>
+        <li><strong>Naïve & seasonal baselines</strong> — "tomorrow ≈ today", "this hour ≈ same hour last week". The bar every other model must clear.</li>
+        <li><strong>Classical time series (SARIMA)</strong> — captures trend and the daily/weekly seasonality explicitly.</li>
+        <li><strong>Gradient-boosted lag features</strong> — feeds the model recent prices, time-of-day, day-of-week, rolling stats; usually the strongest, and interpretable via feature importance.</li>
+      </ol>
+
+      <h3>Honest backtesting — no peeking</h3>
+      <p>The single most common mistake in time-series projects is <em class="term" title="Training on data that includes the future you are trying to predict">lookahead leakage</em>: accidentally letting the model see the future. We use <strong>walk-forward validation</strong> — train on a window, predict the next step, slide forward, repeat — which mirrors how the system would actually run in production. We score with <em class="term" title="Mean Absolute Scaled Error — error relative to a naive baseline; below 1 means we beat naive">MASE</em>, so a number below 1 means we genuinely beat the naive baseline.</p>
+
+      <div class="callout">
+        <div class="tag">The mature finding</div>
+        <p class="tight" style="max-width:none">We don't pretend everything is predictable. The deliverable includes a <strong>predictability map</strong>: stable instances (like burstables) forecast well; choppy ones (GPUs during capacity crunches) are partly structural noise. Saying clearly <em>what can and can't be predicted</em> is exactly the judgment that separates an analyst from a model-runner.</p>
+      </div>
+
+      <h3>From forecast to decision</h3>
+      <p>A forecast alone isn't useful — a <strong>recommendation</strong> is. The optimizer takes a spec requirement, filters to instances that satisfy it, ranks by predicted cost, and adjusts for interruption risk (proxied by recent price volatility). Output: "Run on <code>c5.xlarge</code> in <code>us-east-1b</code>, launch within the next 3 hours, ~64% cheaper than on-demand, low interruption risk."</p>
+    </section>
+
+    <!-- 05 ARCH -->
+    <section id="arch">
+      <h2><span class="num">05</span>How it fits together</h2>
+      <p class="sub">The flow from raw prices to a recommendation.</p>
+      <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;margin:18px 0;font-family:'IBM Plex Mono',monospace">
+        <defs>
+          <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+            <path d="M0,0 L7,3 L0,6 Z" fill="#ff9900"/>
+          </marker>
+        </defs>
+        <g>
+          <rect x="6" y="70" width="130" height="60" rx="6" fill="#ffffff" stroke="#232f3e" stroke-width="1.4"/>
+          <text x="71" y="95" text-anchor="middle" font-size="12" font-weight="600" fill="#232f3e">Data layer</text>
+          <text x="71" y="112" text-anchor="middle" font-size="9.5" fill="#4a5562">boto3 / synthetic</text>
+
+          <rect x="186" y="70" width="130" height="60" rx="6" fill="#ffffff" stroke="#232f3e" stroke-width="1.4"/>
+          <text x="251" y="95" text-anchor="middle" font-size="12" font-weight="600" fill="#232f3e">Forecasting</text>
+          <text x="251" y="112" text-anchor="middle" font-size="9.5" fill="#4a5562">backtested models</text>
+
+          <rect x="366" y="70" width="130" height="60" rx="6" fill="#ffffff" stroke="#232f3e" stroke-width="1.4"/>
+          <text x="431" y="95" text-anchor="middle" font-size="12" font-weight="600" fill="#232f3e">Optimizer</text>
+          <text x="431" y="112" text-anchor="middle" font-size="9.5" fill="#4a5562">spec → choice</text>
+
+          <rect x="546" y="70" width="130" height="60" rx="6" fill="#ff9900" stroke="#d45b07" stroke-width="1.4"/>
+          <text x="611" y="95" text-anchor="middle" font-size="12" font-weight="600" fill="#232f3e">Dashboard</text>
+          <text x="611" y="112" text-anchor="middle" font-size="9.5" fill="#3d2c0c">what the user sees</text>
+        </g>
+        <line x1="138" y1="100" x2="184" y2="100" stroke="#ff9900" stroke-width="1.8" marker-end="url(#arr)"/>
+        <line x1="318" y1="100" x2="364" y2="100" stroke="#ff9900" stroke-width="1.8" marker-end="url(#arr)"/>
+        <line x1="498" y1="100" x2="544" y2="100" stroke="#ff9900" stroke-width="1.8" marker-end="url(#arr)"/>
+        <text x="71" y="155" text-anchor="middle" font-size="9" fill="#d45b07">parquet</text>
+        <text x="251" y="155" text-anchor="middle" font-size="9" fill="#d45b07">price + risk</text>
+        <text x="431" y="155" text-anchor="middle" font-size="9" fill="#d45b07">ranked options</text>
+        <text x="611" y="155" text-anchor="middle" font-size="9" fill="#d45b07">deploy → Vercel/Streamlit</text>
+      </svg>
+      <p>Each box is a Python module with a clean interface. Data is passed as a tidy <code>parquet</code> file, so any layer can be developed and tested in isolation — which also makes it easy for two people to work in parallel.</p>
+    </section>
+
+    <!-- 06 SKILLS -->
+    <section id="skills">
+      <h2><span class="num">06</span>Why this lands on a resume</h2>
+      <p class="sub">Mapping the project to the skills an AWS data analyst role screens for.</p>
+      <table>
+        <thead><tr><th>The skill</th><th>Where the project proves it</th></tr></thead>
+        <tbody>
+          <tr><td>Data wrangling (Python/pandas)</td><td>Ingesting, cleaning, and reshaping 200k+ irregular price records into tidy hourly series</td></tr>
+          <tr><td>Time-series analysis</td><td>Seasonality, volatility, mean-reversion; SARIMA + ML forecasting with proper validation</td></tr>
+          <tr><td>Statistical rigor</td><td>Walk-forward backtesting, MASE scoring, honest "predictable vs not" conclusions</td></tr>
+          <tr><td>Business / cost framing</td><td>Quantified savings vs on-demand; FinOps-style optimization with risk trade-offs</td></tr>
+          <tr><td>Cloud fluency</td><td>Real AWS API ingestion; speaks EC2 / spot / regions / AZs natively</td></tr>
+          <tr><td>Communication</td><td>A dashboard + this briefing — turning analysis into a decision someone can act on</td></tr>
+        </tbody>
+      </table>
+      <p>The one-line version for the resume: <em>"Built an EC2 spot-price forecasting and cost-optimization platform on real AWS data, recommending launch windows that cut compute cost ~60% vs on-demand."</em></p>
+    </section>
+
+    <!-- 07 ROADMAP -->
+    <section id="roadmap">
+      <h2><span class="num">07</span>Roadmap</h2>
+      <p class="sub">Built in increments so it's always in a working, showable state.</p>
+      <div class="road">
+        <div class="step done">
+          <div class="st-h">Increment 1 <span class="badge b-done">done</span></div>
+          <h4>Data foundation</h4>
+          <p>Synthetic generator + real AWS ingestion (matching schemas), validated for realism, plus exploratory plots. 237k rows ready.</p>
+        </div>
+        <div class="step">
+          <div class="st-h">Increment 2 <span class="badge b-now">next</span></div>
+          <h4>Forecasting core</h4>
+          <p>Walk-forward harness, the model ladder, MASE leaderboard, and the predictability map.</p>
+        </div>
+        <div class="step">
+          <div class="st-h">Increment 3 <span class="badge b-next">planned</span></div>
+          <h4>Optimizer</h4>
+          <p>Spec-filtering, cost ranking, interruption-risk scoring, launch-window recommendation.</p>
+        </div>
+        <div class="step">
+          <div class="st-h">Increment 4 <span class="badge b-next">planned</span></div>
+          <h4>Dashboard + packaging</h4>
+          <p>Streamlit app in this aesthetic, README, requirements, tests — resume-ready and deployable.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 SPLIT -->
+    <section id="split">
+      <h2><span class="num">08</span>Splitting the work</h2>
+      <p class="sub">A suggested division so you and your friend can work in parallel without stepping on each other.</p>
+      <p>Because the layers talk through a shared <code>parquet</code> schema, you can each own different layers and integrate cleanly. One natural split:</p>
+      <div class="split">
+        <div class="who a">
+          <h4>You (Akash)</h4>
+          <div class="role">Data & forecasting</div>
+          <ul>
+            <li>Own the data layer (done) and forecasting core</li>
+            <li>Model ladder, backtesting harness, the predictability map</li>
+            <li>The statistical write-up of what's predictable</li>
+          </ul>
+        </div>
+        <div class="who b">
+          <h4>Your friend</h4>
+          <div class="role">Optimizer & dashboard</div>
+          <ul>
+            <li>Own the optimizer logic and the Streamlit dashboard</li>
+            <li>Spec-filtering, cost ranking, risk scoring</li>
+            <li>The "decision" UX — turning forecasts into recommendations</li>
+          </ul>
+        </div>
+      </div>
+      <p>You'd both share the glossary and this briefing as common ground, and meet at the schema boundary — she consumes the forecast outputs your core produces. It's flexible; swap ownership however suits your strengths. The point is the seams are clean enough that parallel work is easy.</p>
+    </section>
+
+    <!-- 09 GLOSSARY -->
+    <section id="gloss">
+      <h2><span class="num">09</span>Glossary</h2>
+      <p class="sub">Quick reference so you're both speaking the same language.</p>
+      <dl class="gloss">
+        <div class="row"><dt>Spot instance</dt><dd>Spare AWS compute sold cheap, reclaimable on 2 minutes' notice. Great for interruptible work.</dd></div>
+        <div class="row"><dt>On-demand</dt><dd>The full sticker price for EC2 — never interrupted. Our savings baseline.</dd></div>
+        <div class="row"><dt>Interruption</dt><dd>AWS reclaiming a spot instance when it needs the capacity back.</dd></div>
+        <div class="row"><dt>Region / Availability Zone (AZ)</dt><dd>A region is a geographic area (e.g. us-east-1); an AZ is an isolated datacenter within it. Prices vary across both.</dd></div>
+        <div class="row"><dt>Seasonality</dt><dd>Repeating patterns by hour-of-day and day-of-week driven by demand cycles.</dd></div>
+        <div class="row"><dt>Mean-reversion</dt><dd>The tendency of a price to drift back toward its typical level after moving away.</dd></div>
+        <div class="row"><dt>Walk-forward validation</dt><dd>Backtesting that always trains on the past and tests on the next unseen step — no peeking at the future.</dd></div>
+        <div class="row"><dt>MASE</dt><dd>Mean Absolute Scaled Error. Error measured relative to a naive forecast; below 1 = we beat naive.</dd></div>
+        <div class="row"><dt>SARIMA</dt><dd>A classical time-series model that captures trend and seasonal structure.</dd></div>
+        <div class="row"><dt>FinOps</dt><dd>The practice of managing and optimizing cloud spending — the business framing of this project.</dd></div>
+      </dl>
+    </section>
+
+    <footer>
+      EC2 Spot Price Intelligence · Project briefing · v1 · built for two-person collaboration
+    </footer>
+  </main>
+</div>
+
+<script>
+  const links = [...document.querySelectorAll('.toc a')];
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const obs = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){
+        links.forEach(l=>l.classList.remove('on'));
+        map.get(e.target.id)?.classList.add('on');
+      }
+    });
+  }, {rootMargin:'-20% 0px -70% 0px'});
+  document.querySelectorAll('section, header').forEach(s=>obs.observe(s));
+</script>
+</body>
+</html>
